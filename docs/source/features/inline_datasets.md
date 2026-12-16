@@ -33,6 +33,30 @@ In the case of types supported by Narwhals, VegaFusion will use [`get_column_usa
 
 See [inline_datasets.py](https://github.com/vega/vegafusion/tree/main/examples/python-examples/inline_datasets.py) for a complete example with pandas.
 
+### Polars columns with the `Null` dtype
+
+In VegaFusion 2.0.3, importing a Polars DataFrame with a `Null`-typed column can fail with the Arrow C Data interface error `The datatype "Null" doesn't expect buffer at index 0`. Convert the DataFrame to a PyArrow table before passing it to VegaFusion. This requires PyArrow and preserves the column's `Null` type.
+
+```python
+import polars as pl
+import vegafusion as vf
+
+movies = pl.DataFrame({"title": ["Example"], "rating": [None]})
+spec = {
+    "$schema": "https://vega.github.io/schema/vega/v5.json",
+    "data": [{"name": "source0", "url": "vegafusion+dataset://movies"}],
+}
+datasets, warnings = vf.runtime.pre_transform_datasets(
+    spec,
+    ["source0"],
+    local_tz="UTC",
+    inline_datasets={"movies": movies.to_arrow()},
+    dataset_format="pyarrow",
+)
+```
+
+The same conversion works when passing the DataFrame to Vega-Altair with the VegaFusion data transformer enabled: use `alt.Chart(movies.to_arrow())` instead of `alt.Chart(movies)`.
+
 ## Rust
 In Rust, `inline_datasets` should be a `HashMap<String, VegaFusionDataset>` from dataset names (e.g. `movies` in the example above) to `VegaFusionDataset` instances. `VegaFusionDataset` is an enum that may be either a `VegaFusionTable` (which is a thin wrapper around Arrow RecordBatches), or a DataFusion [`LocalPlan`](https://docs.rs/datafusion/latest/datafusion/logical_expr/enum.LogicalPlan.html) (which represents an arbitrary DataFusion query).
 
