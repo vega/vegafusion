@@ -178,6 +178,8 @@ impl MutChartVisitor for ExtractServerDependenciesVisitor<'_> {
             // Move signal to server
             let mut server_signal = signal.clone();
             server_signal.bind = None;
+            // The client runs event handlers and sends the updated value to the server.
+            server_signal.on.clear();
             if scope.is_empty() {
                 self.server_spec.signals.push(server_signal)
             } else {
