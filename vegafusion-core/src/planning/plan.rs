@@ -236,3 +236,53 @@ impl SpecPlan {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{PlannerConfig, SpecPlan};
+    use crate::proto::gen::tasks::Variable;
+    use crate::spec::chart::ChartSpec;
+    use serde_json::json;
+
+    #[test]
+    fn test_click_signal_is_sent_to_server() {
+        let spec: ChartSpec = serde_json::from_value(json!({
+            "signals": [{
+                "name": "sel", "value": null,
+                "on": [{"events": "click", "update": "'A'"}]
+            }],
+            "data": [
+                {"name": "source", "values": [{"category": "A"}, {"category": "B"}]},
+                {"name": "filtered", "source": "source", "transform": [
+                    {"type": "filter", "expr": "sel != null && datum.category === sel"}
+                ]}
+            ]
+        }))
+        .unwrap();
+        let config = PlannerConfig {
+            extract_inline_data: true,
+            ..Default::default()
+        };
+
+        let plan = SpecPlan::try_new(&spec, &config).unwrap();
+
+        assert!(plan
+            .comm_plan
+            .client_to_server
+            .contains(&(Variable::new_signal("sel"), vec![])));
+        assert_eq!(
+            plan.client_spec
+                .get_nested_signal(&[], "sel")
+                .unwrap()
+                .on
+                .len(),
+            1
+        );
+        assert!(plan
+            .server_spec
+            .get_nested_signal(&[], "sel")
+            .unwrap()
+            .on
+            .is_empty());
+    }
+}
